@@ -1,0 +1,338 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <title>Online Exam System — Student</title>
+  <style>
+    :root{--bg:#f4f7fb;--card:#fff;--accent:#2563eb;--muted:#6b7280;--success:#10b981}
+    *{box-sizing:border-box}
+    body{font-family:Inter, system-ui, Roboto, 'Segoe UI', Arial;margin:0;background:var(--bg);color:#0f172a}
+    .wrap{max-width:900px;margin:28px auto;padding:18px}
+    .card{background:var(--card);border-radius:12px;padding:18px;box-shadow:0 8px 28px rgba(12,18,30,0.06)}
+
+    header{display:flex;align-items:center;justify-content:space-between;margin-bottom:14px}
+    h1{font-size:20px;margin:0}
+    .muted{color:var(--muted)}
+
+    /* login */
+    .form-row{display:flex;gap:10px;margin-top:12px}
+    label{display:block;font-weight:600;margin-top:10px}
+    input[type=text],input[type=password],select{width:100%;padding:10px;border-radius:8px;border:1px solid #e6eef6}
+    button{background:var(--accent);color:white;padding:10px 14px;border-radius:10px;border:none;cursor:pointer}
+    button.secondary{background:transparent;color:var(--accent);border:1px solid rgba(37,99,235,0.12)}
+
+    /* suggestions */
+    .grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:14px;margin-top:12px}
+    .exam-card{padding:14px;border-radius:10px;border:1px solid #eef2ff}
+    .exam-card h3{margin:0 0 8px 0}
+    .exam-card p{margin:0 0 12px 0;color:var(--muted)}
+
+    /* question */
+    .question{margin-top:12px;padding:12px;border-radius:10px;border:1px solid #eef6ff}
+    .options{display:flex;flex-direction:column;gap:8px;margin-top:8px}
+    .opt{display:flex;align-items:center;gap:10px;padding:8px;border-radius:8px;border:1px solid #f1f5f9}
+
+    .footer{display:flex;justify-content:space-between;align-items:center;margin-top:14px}
+    .progress{font-weight:700}
+    .timer{font-weight:700;color:#dc2626}
+
+    /* result */
+    .result{display:flex;flex-direction:column;gap:8px}
+    .score{font-size:26px;font-weight:800;color:var(--success)}
+
+    @media (max-width:680px){.form-row{flex-direction:column}}
+  </style>
+</head>
+<body>
+  <div class="wrap">
+    <div class="card" id="screen-login">
+      <header>
+        <div>
+          <h1>Online Examination System</h1>
+          <div class="muted">Student Login (only students can login)</div>
+        </div>
+      </header>
+
+      <div>
+        <label for="stuUser">Username</label>
+        <input id="stuUser" type="text" placeholder="Enter username (e.g. student)">
+
+        <label for="stuPass">Password</label>
+        <input id="stuPass" type="password" placeholder="Enter password (e.g. 1234)">
+
+        <div class="form-row">
+          <button id="btnLogin">Login</button>
+          <button class="secondary" id="btnDemo">Demo Credentials</button>
+        </div>
+
+        <p class="muted" style="margin-top:10px">Only students may login here. For demo use: <strong>student / 1234</strong></p>
+        <p id="loginMsg" style="color:#b91c1c;font-weight:600"></p>
+      </div>
+    </div>
+
+    <div class="card" id="screen-suggest" style="margin-top:16px;display:none">
+      <header>
+        <div>
+          <h1>Suggested Exams</h1>
+          <div class="muted">Choose an exam below and click <strong>Take Test</strong></div>
+        </div>
+        <div>
+          <div class="muted">Logged in as <span id="loggedName"></span></div>
+        </div>
+      </header>
+
+      <div class="grid" id="suggestions">
+        <!-- exam cards injected here -->
+      </div>
+      <div style="margin-top:14px;display:flex;gap:8px;justify-content:flex-end">
+        <button id="btnLogout" class="secondary">Logout</button>
+      </div>
+    </div>
+
+    <div class="card" id="screen-exam" style="margin-top:16px;display:none">
+      <header style="align-items:flex-start">
+        <div>
+          <h1 id="examTitle">Exam</h1>
+          <div class="muted">Answer the questions and click Submit when finished</div>
+        </div>
+        <div style="text-align:right">
+          <div class="muted">Progress</div>
+          <div class="progress" id="progressText">0 / 5</div>
+          <div class="muted" style="margin-top:8px">Time left</div>
+          <div class="timer" id="timer">00:10:00</div>
+        </div>
+      </header>
+
+      <div id="questionArea"></div>
+
+      <div class="footer">
+        <div>
+          <button id="prevBtn" class="secondary">Previous</button>
+          <button id="nextBtn" class="secondary">Next</button>
+        </div>
+        <div>
+          <button id="saveBtn" class="secondary">Save</button>
+          <button id="submitBtn">Submit</button>
+        </div>
+      </div>
+
+      <p class="muted" style="margin-top:10px" id="statusText">Not started</p>
+    </div>
+
+    <div class="card" id="screen-result" style="margin-top:16px;display:none">
+      <header>
+        <div>
+          <h1>Result</h1>
+          <div class="muted">Summary of your submission</div>
+        </div>
+      </header>
+      <div class="result" id="resultArea" style="margin-top:12px"></div>
+      <div style="margin-top:12px;display:flex;gap:8px;justify-content:flex-end">
+        <button id="retakeBtn" class="secondary">Back to Exams</button>
+        <button id="finalLogout">Logout</button>
+      </div>
+    </div>
+
+  </div>
+
+  <script>
+    // Demo student credential
+    const DEMO_USER = { username: 'student', password: '1234', name: 'Demo Student' };
+
+    // Questions bank (5 each)
+    const QUESTION_BANK = {
+      'Java': [
+        {q:'Who developed Java?', a:['James Gosling','Guido van Rossum','Bjarne Stroustrup','Dennis Ritchie'], correct:0},
+        {q:'What is JVM?', a:['Java Virtual Machine','Java Visual Model','Java Var Manager','Just Virtual Machine'], correct:0},
+        {q:'Which is not a Java keyword?', a:['class','interface','extends','inherit'], correct:3},
+        {q:'Default value of boolean in Java?', a:['true','false','0','null'], correct:1},
+        {q:'Which collection allows duplicate elements?', a:['Set','List','Map','Tree'], correct:1}
+      ],
+      'Python': [
+        {q:'Who created Python?', a:['Guido van Rossum','James Gosling','Dennis Ritchie','Ken Thompson'], correct:0},
+        {q:'File extension for Python files?', a:['.py','.java','.js','.txt'], correct:0},
+        {q:'Which is mutable?', a:['List','Tuple','String','Integer'], correct:0},
+        {q:'Keyword to define a function?', a:['def','function','fun','method'], correct:0},
+        {q:'Which syntax is used for comments?', a:['# for single-line','// for single-line','/* */','<>'], correct:0}
+      ]
+    };
+
+    // App state
+    let currentUser = null;
+    let currentExam = null;
+    let questions = [];
+    let answers = []; // stores chosen index or null
+    let currentIndex = 0;
+    let timerInterval = null;
+    let timeLeft = 10 * 60; // 10 minutes default
+
+    // Elements
+    const screenLogin = document.getElementById('screen-login');
+    const screenSuggest = document.getElementById('screen-suggest');
+    const screenExam = document.getElementById('screen-exam');
+    const screenResult = document.getElementById('screen-result');
+
+    const btnLogin = document.getElementById('btnLogin');
+    const btnDemo = document.getElementById('btnDemo');
+    const loginMsg = document.getElementById('loginMsg');
+
+    const suggestionsEl = document.getElementById('suggestions');
+    const loggedName = document.getElementById('loggedName');
+
+    const examTitle = document.getElementById('examTitle');
+    const questionArea = document.getElementById('questionArea');
+    const prevBtn = document.getElementById('prevBtn');
+    const nextBtn = document.getElementById('nextBtn');
+    const saveBtn = document.getElementById('saveBtn');
+    const submitBtn = document.getElementById('submitBtn');
+    const progressText = document.getElementById('progressText');
+    const timerEl = document.getElementById('timer');
+    const statusText = document.getElementById('statusText');
+
+    const resultArea = document.getElementById('resultArea');
+    const retakeBtn = document.getElementById('retakeBtn');
+    const finalLogout = document.getElementById('finalLogout');
+    const btnLogout = document.getElementById('btnLogout');
+
+    // Login handlers
+    btnDemo.addEventListener('click', ()=>{ document.getElementById('stuUser').value = DEMO_USER.username; document.getElementById('stuPass').value = DEMO_USER.password; });
+
+    btnLogin.addEventListener('click', ()=>{
+      loginMsg.textContent = '';
+      const u = document.getElementById('stuUser').value.trim();
+      const p = document.getElementById('stuPass').value;
+      if(!u || !p){ loginMsg.textContent = 'Please enter username and password'; return; }
+      if(u === DEMO_USER.username && p === DEMO_USER.password){
+        currentUser = { username: u, name: DEMO_USER.name };
+        showSuggestions();
+      } else {
+        loginMsg.textContent = 'Invalid username or password (students only)';
+      }
+    });
+
+    function showSuggestions(){
+      screenLogin.style.display = 'none';
+      screenSuggest.style.display = 'block';
+      loggedName.textContent = currentUser.name;
+      // create suggestion cards
+      suggestionsEl.innerHTML = '';
+      ['Java','Python'].forEach(exam=>{
+        const div = document.createElement('div'); div.className = 'exam-card';
+        div.innerHTML = `<h3>${exam} Test</h3><p class='muted'>5 multiple-choice questions. Time: 10 minutes.</p><div style='display:flex;gap:8px;justify-content:flex-end'><button data-exam='${exam}'>Take Test</button></div>`;
+        suggestionsEl.appendChild(div);
+        div.querySelector('button').addEventListener('click', ()=>startExam(exam));
+      });
+    }
+
+    btnLogout.addEventListener('click', ()=>{ logout(); });
+    finalLogout.addEventListener('click', ()=>{ logout(); });
+    retakeBtn.addEventListener('click', ()=>{ // back to suggestions
+      screenResult.style.display = 'none';
+      showSuggestions();
+    });
+
+    function logout(){
+      // cleanup
+      currentUser = null; currentExam = null; questions = []; answers = []; currentIndex = 0; clearInterval(timerInterval); timerInterval = null; timeLeft = 10*60;
+      document.getElementById('stuUser').value = '';
+      document.getElementById('stuPass').value = '';
+      screenSuggest.style.display = 'none';
+      screenExam.style.display = 'none';
+      screenResult.style.display = 'none';
+      screenLogin.style.display = 'block';
+    }
+
+    // Start exam
+    function startExam(examName){
+      currentExam = examName;
+      questions = JSON.parse(JSON.stringify(QUESTION_BANK[examName] || []));
+      if(questions.length === 0){ alert('No questions found for ' + examName); return; }
+      answers = new Array(questions.length).fill(null);
+      currentIndex = 0;
+      // set timer
+      timeLeft = 10 * 60; // 10 minutes
+      startTimer();
+      renderQuestion();
+      examTitle.textContent = `${examName} Test`;
+      progressText.textContent = `${currentIndex+1} / ${questions.length}`;
+      statusText.textContent = 'In progress';
+      screenSuggest.style.display = 'none';
+      screenExam.style.display = 'block';
+    }
+
+    function startTimer(){ clearInterval(timerInterval); timerInterval = setInterval(()=>{
+      timeLeft--; if(timeLeft < 0){ clearInterval(timerInterval); autoSubmit(); return; }
+      timerEl.textContent = formatTime(timeLeft);
+    },1000); timerEl.textContent = formatTime(timeLeft); }
+
+    function formatTime(sec){ const m = Math.floor(sec/60); const s = sec%60; return String(m).padStart(2,'0') + ':' + String(s).padStart(2,'0'); }
+
+    // Render question
+    function renderQuestion(){
+      const q = questions[currentIndex];
+      questionArea.innerHTML = '';
+      const container = document.createElement('div'); container.className='question';
+      const title = document.createElement('div'); title.innerHTML = `<strong>Q${currentIndex+1}.</strong> ${q.q}`;
+      container.appendChild(title);
+      const opts = document.createElement('div'); opts.className='options';
+      q.a.forEach((optText, idx)=>{
+        const label = document.createElement('label'); label.className='opt';
+        const input = document.createElement('input'); input.type='radio'; input.name='opt'; input.value=idx; input.checked = answers[currentIndex]===idx;
+        input.addEventListener('change', ()=>{ answers[currentIndex]=idx; statusText.textContent='Answer saved'; });
+        const span = document.createElement('span'); span.textContent = optText;
+        label.appendChild(input); label.appendChild(span); opts.appendChild(label);
+      });
+      container.appendChild(opts);
+      questionArea.appendChild(container);
+      // update nav
+      prevBtn.disabled = currentIndex === 0;
+      nextBtn.disabled = currentIndex === questions.length - 1;
+      progressText.textContent = `${currentIndex+1} / ${questions.length}`;
+    }
+
+    prevBtn.addEventListener('click', ()=>{ if(currentIndex>0){ currentIndex--; renderQuestion(); } });
+    nextBtn.addEventListener('click', ()=>{ if(currentIndex < questions.length-1){ currentIndex++; renderQuestion(); } });
+
+    saveBtn.addEventListener('click', ()=>{ // local save
+      localStorage.setItem('exam_save_' + (currentUser?currentUser.username:'anon') + '_' + currentExam, JSON.stringify({answers, timeLeft, currentIndex}));
+      statusText.textContent = 'Saved locally';
+    });
+
+    // Try to restore on start
+    window.addEventListener('load', ()=>{
+      // no-op for now
+    });
+
+    // Submit flow
+    submitBtn.addEventListener('click', ()=>{ if(!confirm('Submit exam now?')) return; doSubmit(false); });
+
+    function autoSubmit(){ alert('Time finished — auto submitting'); doSubmit(true); }
+
+    function doSubmit(isAuto){ clearInterval(timerInterval);
+      // calculate score
+      let correctCount = 0;
+      const details = [];
+      questions.forEach((q, i)=>{
+        const chosen = answers[i];
+        const isCorrect = (chosen !== null && chosen === q.correct);
+        if(isCorrect) correctCount++;
+        details.push({q: q.q, chosen: chosen===null?null:q.a[chosen], correct: q.a[q.correct], isCorrect});
+      });
+      // show result
+      screenExam.style.display = 'none';
+      screenResult.style.display = 'block';
+      resultArea.innerHTML = `<div class='score'>Score: ${correctCount} / ${questions.length}</div><div class='muted'>${isAuto? 'Auto-submitted (time up)' : 'Submitted by you'}</div>`;
+      // details
+      const ul = document.createElement('div'); ul.style.marginTop='8px';
+      details.forEach((d, idx)=>{
+        const div = document.createElement('div'); div.style.padding='8px'; div.style.border='1px solid #eef2ff'; div.style.borderRadius='8px'; div.style.marginTop='8px';
+        div.innerHTML = `<strong>Q${idx+1}:</strong> ${d.q}<br><strong>Your:</strong> ${d.chosen===null?'<em>Not answered</em>':d.chosen} <br><strong>Correct:</strong> ${d.correct} <br><strong>Result:</strong> ${d.isCorrect? 'Correct' : 'Wrong'}`;
+        ul.appendChild(div);
+      });
+      resultArea.appendChild(ul);
+    }
+
+  </script>
+</body>
+</html>
